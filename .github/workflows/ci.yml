@@ -1,0 +1,87 @@
+# CI: runs on every push and pull request to main.
+# 1. Server job: starts a throwaway MongoDB, runs the API, then runs the smoke test (register, login, CRUD, upload...).
+# 2. Client job: checks that the React app builds without errors.
+# No secrets needed: the test database lives only inside GitHub's machine and is deleted after the run.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  server:
+    name: Server · API smoke test
+    runs-on: ubuntu-latest
+
+    services:
+      mongo:
+        image: mongo:8
+        ports:
+          - 27017:27017
+
+    defaults:
+      run:
+        working-directory: server
+
+    env:
+      MONGO_URI: mongodb://localhost:27017/student-notes-ci
+      JWT_SECRET: ci-only-test-secret
+      CLIENT_URL: http://localhost:5173
+      PORT: 5000
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Start the API in the background
+        run: npm start &
+
+      - name: Wait until the API is up
+        run: |
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:5000/api/health && exit 0
+            sleep 2
+          done
+          echo "The API did not start in 60 seconds"
+          exit 1
+
+      - name: Run the smoke test
+        run: npm run smoke
+
+  client:
+    name: Client · build
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: client
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Build the React app
+        run: npm run build
