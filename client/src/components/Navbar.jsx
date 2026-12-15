@@ -13,7 +13,7 @@ export default function Navbar() {
   return (
     <header className="navbar">
       <div className="container nav-inner">
-        <span className="brand">Student Note Book</span>
+        <span className="brand">TCE Student Note Book</span>
         <nav className="nav-links">
           <NavLink to="/warmup">Warm-up</NavLink>
           <NavLink to="/notes">My notes</NavLink>
